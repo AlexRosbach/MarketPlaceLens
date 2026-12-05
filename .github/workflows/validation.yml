@@ -51,14 +51,14 @@ jobs:
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
 
   publish-dev:
-    # Publishing remains enabled only when repository secrets are present.  Pull
-    # request validation must not be reported as failed merely because a fork or
-    # a repository without Docker Hub credentials cannot publish an image.
-    if: github.event_name == 'push' && github.repository == 'AlexRosbach/MarketPlaceLens' && github.ref == 'refs/heads/codex/refresh-marketplacelens-screenshots' && (secrets.DOCKERHUB_TOKEN != '' || secrets.DOCKERHUB_ACCESS_TOKEN != '')
+    if: github.event_name == 'push' && github.repository == 'AlexRosbach/MarketPlaceLens' && github.ref == 'refs/heads/codex/refresh-marketplacelens-screenshots'
     needs: [tests, mcp-companion, dependencies, secrets]
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME || 'alexrosbach' }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN || secrets.DOCKERHUB_ACCESS_TOKEN }}
     concurrency:
       group: marketplacelens-dockerhub-dev
       cancel-in-progress: true
@@ -91,18 +91,16 @@ jobs:
           done
           python -c 'import json,os; d=json.load(open("/tmp/mpl-version.json")); assert d["commit"] == os.environ["GITHUB_SHA"], d; print(d)'
       - name: Sign in to Docker Hub
+        if: env.DOCKERHUB_TOKEN != ''
         shell: bash
-        env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME || 'alexrosbach' }}
-          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN || secrets.DOCKERHUB_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
-          if [ -z "$DOCKERHUB_TOKEN" ]; then
-            echo "::error::Set the repository Actions secret DOCKERHUB_TOKEN to a Docker Hub access token with write access."
-            exit 1
-          fi
           printf '%s' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+      - name: Note unavailable Docker Hub publication
+        if: env.DOCKERHUB_TOKEN == ''
+        run: echo "::warning::Docker Hub credentials are not configured; image validation completed but CI publication was skipped."
       - name: Push development tags only
+        if: env.DOCKERHUB_TOKEN != ''
         run: |
           docker push "alexrosbach/marketplacelens:dev-$GITHUB_SHA"
           docker push alexrosbach/marketplacelens:dev
