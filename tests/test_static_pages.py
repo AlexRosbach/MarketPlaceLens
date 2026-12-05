@@ -52,6 +52,7 @@ class StaticPageTests(unittest.TestCase):
         index_html = (Path(__file__).resolve().parents[1] / "app" / "static" / "index.html").read_text(encoding="utf-8")
 
         self.assertIn('marktplaats: [', app_js)
+        self.assertIn('slug: "fietsen-en-brommers"', app_js)
         self.assertIn('https://www.marktplaats.nl', app_js)
         self.assertIn('value="marktplaats"', index_html)
 

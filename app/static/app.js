@@ -815,9 +815,9 @@ const providerCategories = {
     { label: "Used cars", path: "auto/gebrauchtwagen.html" },
   ],
   marktplaats: [
-    { label: "Bikes & mopeds", path: "fietsen-en-brommers" },
-    { label: "Cars", path: "auto-s" },
-    { label: "Computers & software", path: "computers-en-software" },
+    { label: "Bikes & mopeds", slug: "fietsen-en-brommers", path: "fietsen-en-brommers" },
+    { label: "Cars", slug: "auto-s", path: "auto-s" },
+    { label: "Computers & software", slug: "computers-en-software", path: "computers-en-software" },
   ],
 };
 

@@ -51,7 +51,10 @@ jobs:
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
 
   publish-dev:
-    if: github.event_name == 'push' && github.repository == 'AlexRosbach/MarketPlaceLens' && github.ref == 'refs/heads/codex/refresh-marketplacelens-screenshots'
+    # Publishing remains enabled only when repository secrets are present.  Pull
+    # request validation must not be reported as failed merely because a fork or
+    # a repository without Docker Hub credentials cannot publish an image.
+    if: github.event_name == 'push' && github.repository == 'AlexRosbach/MarketPlaceLens' && github.ref == 'refs/heads/codex/refresh-marketplacelens-screenshots' && (secrets.DOCKERHUB_TOKEN != '' || secrets.DOCKERHUB_ACCESS_TOKEN != '')
     needs: [tests, mcp-companion, dependencies, secrets]
     runs-on: ubuntu-latest
     permissions:
