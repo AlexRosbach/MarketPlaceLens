@@ -377,7 +377,9 @@ class HtmlListingConnector(MarketplaceConnector):
         )
         posted_at_text = parse_kleinanzeigen_card_posted_at(card)
         tags = clean_text(first_text(card, [".aditem-main--middle--tags"]))
-        snippet = clean_text(first_text(card, [".aditem-main--middle--description", "[class*=description]", "p"]))
+        # Current cards often put the description in a generic text element;
+        # never let the generic paragraph fallback reuse a price or location.
+        snippet = clean_text(first_text(card, [".aditem-main--middle--description", "[class*=description]", ".text-onSurfaceSubdued"]))
         image = card.find("img")
         thumbnail_url = ""
         if isinstance(image, Tag):
@@ -465,7 +467,7 @@ class HtmlListingConnector(MarketplaceConnector):
             thumbnail_url = ""
             if isinstance(image, Tag):
                 thumbnail_url = urljoin("https://www.marktplaats.nl", str(image.get("src") or image.get("data-src") or ""))
-            source_listing_id = extract_listing_id(listing_url)
+            source_listing_id = extract_marktplaats_listing_id(listing_url)
             hash_input = "|".join([source_listing_id, title, price_text, location_text])
             candidate = ListingCandidate(
                 source_type=self.source_type,
@@ -730,6 +732,12 @@ def extract_listing_id(url: str) -> str:
     return tail or hashlib.sha1(url.encode("utf-8")).hexdigest()
 
 
+def extract_marktplaats_listing_id(url: str) -> str:
+    """Use Marktplaats' stable numeric ad id, not its mutable title slug."""
+    match = re.search(r"/(?:a)?(\d{6,})(?:[-/]|$)", urlparse(url).path)
+    return match.group(1) if match else extract_listing_id(url)
+
+
 def canonical_facebook_item_url(url: str) -> str:
     parsed = urlparse(url)
     path_match = re.search(r"(/marketplace/item/\d+)", parsed.path)
@@ -885,7 +893,7 @@ def extract_cookie_header_value(value: str) -> str:
 
 def parse_price(value: str) -> float | None:
     lowered = value.lower()
-    if "kostenlos" in lowered or "free" in lowered or "zu verschenken" in lowered:
+    if any(word in lowered for word in ("kostenlos", "gratis", "free", "zu verschenken")):
         return 0.0
     match = re.search(r"\d+(?:[.,\s]\d+)*", lowered)
     if not match:

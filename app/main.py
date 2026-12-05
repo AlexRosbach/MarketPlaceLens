@@ -1366,23 +1366,23 @@ def parse_listing_posted_at(value: str | None) -> datetime | None:
     if not text or text.startswith(("ez ", "erstzulassung")):
         return None
     now = datetime.now(UTC)
-    if any(word in text for word in ("heute", "today", "gerade", "just now")):
+    if any(word in text for word in ("heute", "today", "vandaag", "gerade", "just now")):
         return now
-    if any(word in text for word in ("gestern", "yesterday")):
+    if any(word in text for word in ("gestern", "yesterday", "gisteren")):
         return now - timedelta(days=1)
-    relative = re.search(r"(?:vor\s*)?(\d+)\s*(minute|minuten|std|stunde|stunden|tag|tage|tagen|day|days|week|weeks|woche|wochen|month|months|monat|monate)", text)
+    relative = re.search(r"(?:vor\s*)?(\d+)\s*(minute|minuten|minuten|std|stunde|stunden|uur|uren|tag|tage|tagen|dag|dagen|day|days|week|weeks|week|weken|woche|wochen|month|months|maand|maanden|monat|monate)", text)
     if relative:
         amount = int(relative.group(1))
         unit = relative.group(2)
         if unit.startswith(("minute", "minuten")):
             return now - timedelta(minutes=amount)
-        if unit.startswith(("std", "stunde")):
+        if unit.startswith(("std", "stunde", "uur")):
             return now - timedelta(hours=amount)
-        if unit.startswith(("tag", "day")):
+        if unit.startswith(("tag", "dag", "day")):
             return now - timedelta(days=amount)
         if unit.startswith(("week", "woche")):
             return now - timedelta(days=amount * 7)
-        if unit.startswith(("month", "monat")):
+        if unit.startswith(("month", "maand", "monat")):
             return now - timedelta(days=amount * 30)
     date_match = re.search(r"\b(\d{1,2})\.(\d{1,2})\.(\d{2,4})\b", text)
     if date_match:
