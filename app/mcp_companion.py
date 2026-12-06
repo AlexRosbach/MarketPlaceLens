@@ -1,6 +1,6 @@
 """Optional local stdio MCP server, read-only and restricted to one user.
 
-Run with the optional official MCP Python SDK installed. This is NOT an HTTP
+Run with the optional official MCP Python SDK (2.x) installed. This is NOT an HTTP
 server; local process/OS access is the trust boundary.
 """
 import os
@@ -8,9 +8,9 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
-mcp = FastMCP("MarketPlaceLens")
+mcp = MCPServer("MarketPlaceLens")
 USER_ID = int(os.environ["MARKETPLACELENS_MCP_USER_ID"])
 DB_PATH = Path(os.environ["MARKETPLACELENS_DB_PATH"]).resolve()
 
