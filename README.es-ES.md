@@ -8,7 +8,7 @@
 
 **Monitor de mercados autoalojado para Kleinanzeigen y otras búsquedas públicas de mercados.**
 
-[![Version](https://img.shields.io/badge/version-0.4.1-24745a)](https://github.com/AlexRosbach/MarketPlaceLens)
+[![Version](https://img.shields.io/badge/version-0.5.0-24745a)](https://github.com/AlexRosbach/MarketPlaceLens)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e)](LICENSE)
 [![Docker Hub](https://img.shields.io/docker/pulls/alexrosbach/marketplacelens?color=0ea5e9)](https://hub.docker.com/r/alexrosbach/marketplacelens)
 
@@ -88,12 +88,12 @@ En el primer inicio, MarketPlaceLens te pedirá que crees la primera cuenta de a
 ## Imágenes de Docker
 
 ```bash
-docker pull alexrosbach/marketplacelens:0.4.1
+docker pull alexrosbach/marketplacelens:0.5.0
 docker pull alexrosbach/marketplacelens:latest
 docker pull alexrosbach/marketplacelens:dev
 ```
 
-- `0.4.1` es la versión actual
+- `0.5.0` es la versión actual
 - `latest` sigue la última versión estable
 - `dev` sigue la versión de desarrollo actual
 

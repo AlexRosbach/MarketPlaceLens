@@ -2,15 +2,16 @@ name: Validation
 on:
   pull_request:
   push:
-    branches: [main, codex/refresh-marketplacelens-screenshots]
+    branches: [main]
+    tags: ['v*']
 permissions:
   contents: read
 jobs:
   tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt pytest
@@ -23,8 +24,8 @@ jobs:
   mcp-companion:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: pip install -r requirements-mcp.txt pytest
@@ -32,8 +33,8 @@ jobs:
   dependencies:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: pip install pip-audit
@@ -41,17 +42,18 @@ jobs:
   secrets:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: 'false'
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
 
-  publish-dev:
-    if: github.event_name == 'push' && github.repository == 'AlexRosbach/MarketPlaceLens' && github.ref == 'refs/heads/codex/refresh-marketplacelens-screenshots'
+  publish:
+    # main -> dev / dev-<sha>; tag vX.Y.Z -> X.Y.Z / latest
+    if: github.event_name == 'push' && github.repository == 'AlexRosbach/MarketPlaceLens' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     needs: [tests, mcp-companion, dependencies, secrets]
     runs-on: ubuntu-latest
     permissions:
@@ -60,13 +62,28 @@ jobs:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME || 'alexrosbach' }}
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN || secrets.DOCKERHUB_ACCESS_TOKEN }}
     concurrency:
-      group: marketplacelens-dockerhub-dev
+      group: marketplacelens-dockerhub-${{ github.ref }}
       cancel-in-progress: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Build development image with exact provenance
+      - name: Resolve image tags
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            if [[ "$version" != "$(tr -d '[:space:]' < VERSION)" ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match VERSION $(cat VERSION)"; exit 1
+            fi
+            echo "PRIMARY_TAG=$version" >> "$GITHUB_ENV"
+            echo "SECONDARY_TAG=latest" >> "$GITHUB_ENV"
+          else
+            echo "PRIMARY_TAG=dev-$GITHUB_SHA" >> "$GITHUB_ENV"
+            echo "SECONDARY_TAG=dev" >> "$GITHUB_ENV"
+          fi
+      - name: Build image with exact provenance
         shell: bash
         run: |
           set -euo pipefail
@@ -77,13 +94,13 @@ jobs:
             --build-arg MARKETPLACELENS_BUILD_CREATED="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --label org.opencontainers.image.revision="$GITHUB_SHA" \
             --label org.opencontainers.image.source="https://github.com/AlexRosbach/MarketPlaceLens" \
-            -t alexrosbach/marketplacelens:dev \
-            -t "alexrosbach/marketplacelens:dev-$GITHUB_SHA" .
+            -t "alexrosbach/marketplacelens:$PRIMARY_TAG" \
+            -t "alexrosbach/marketplacelens:$SECONDARY_TAG" .
       - name: Smoke test exact image
         shell: bash
         run: |
           set -euo pipefail
-          docker run -d --name mpl-smoke -p 127.0.0.1:18091:8080 -e MARKETPLACELENS_POLL_ENABLED=false alexrosbach/marketplacelens:dev
+          docker run -d --name mpl-smoke -p 127.0.0.1:18091:8080 -e MARKETPLACELENS_POLL_ENABLED=false "alexrosbach/marketplacelens:$PRIMARY_TAG"
           trap 'docker rm -f mpl-smoke >/dev/null 2>&1 || true' EXIT
           for i in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:18091/api/version > /tmp/mpl-version.json; then break; fi
@@ -99,12 +116,12 @@ jobs:
       - name: Note unavailable Docker Hub publication
         if: env.DOCKERHUB_TOKEN == ''
         run: echo "::warning::Docker Hub credentials are not configured; image validation completed but CI publication was skipped."
-      - name: Push development tags only
+      - name: Push image tags
         if: env.DOCKERHUB_TOKEN != ''
         run: |
-          docker push "alexrosbach/marketplacelens:dev-$GITHUB_SHA"
-          docker push alexrosbach/marketplacelens:dev
-          docker buildx imagetools inspect alexrosbach/marketplacelens:dev
+          docker push "alexrosbach/marketplacelens:$PRIMARY_TAG"
+          docker push "alexrosbach/marketplacelens:$SECONDARY_TAG"
+          docker buildx imagetools inspect "alexrosbach/marketplacelens:$SECONDARY_TAG"
       - name: Sign out
         if: always()
         run: docker logout || true

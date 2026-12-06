@@ -4,15 +4,54 @@ All notable changes to MarketPlaceLens are documented here.
 
 ## Unreleased
 
-- Listing and swipe cards now use Kramlet-inspired motion: staggered card entrance, stronger hover lift, image zoom, and live swipe-card drag feedback.
-- Added a container `reset-password` CLI for resetting and re-enabling an admin account directly in SQLite.
-- README and full documentation now explain the product advantage over native marketplace searches: granular search rules, a unified review workflow, and built-in AI assistance.
-- README now uses the LanLens-style Buy Me a Coffee button and explains that voluntary support does not buy support priority, features, or access.
-- README screenshots now use consistent laptop and docking-station demo listings instead of mismatched product images.
-- Docker build context now excludes local databases, session secrets, caches, Git metadata, and generated screenshots.
-- FastAPI is updated so dependency resolution pulls a Starlette release with current security fixes.
-- Test discovery now works from a clean checkout without requiring callers to set `PYTHONPATH` manually.
-- Saved job URLs and proxied listing image URLs now reject localhost, `.local`, and private/reserved network hosts before outbound fetches.
+## [0.5.0] - 2026-12-06
+
+### Upgrade notes
+
+- Docker Compose now binds the web UI to `127.0.0.1` by default. Set `MARKETPLACELENS_BIND_ADDRESS=0.0.0.0` if you intentionally access MarketPlaceLens from other devices on your LAN.
+- Existing sessions are invalidated by the session migration; every user has to sign in again once.
+- Set `MARKETPLACELENS_COOKIE_SECURE=true` when MarketPlaceLens runs behind an HTTPS reverse proxy.
+- Installations that still use the legacy default password must reset it with `docker exec -it marketplacelens reset-password --username admin`.
+- The optional MCP companion now requires the MCP Python SDK 2.x (`pip install -r requirements-mcp.txt`).
+
+### Added
+
+- Marktplaats.nl as a new marketplace source (in testing) for public Dutch search result URLs.
+- Listing price history with price-change tracking and optional target-price notifications.
+- Opt-in new-item price comparison via the official eBay Browse API and an approval-gated Amazon Creators API, with search links when no credentials are configured. Comparisons load on demand and are limited to 30 uncached queries per hour.
+- Possible cross-source duplicate candidates in the price details panel (suggestions only; nothing is merged or deleted).
+- Connector health per source (runs, failures, last success, average duration) for admins via `/api/connector-health`.
+- Asynchronous notification delivery through an outbox with exponential backoff and up to five attempts.
+- Housekeeping commands for consistent SQLite backups and previewable retention cleanup (`python -m app.cli.housekeeping backup|cleanup`).
+- Optional local, read-only MCP companion (stdio) scoped to one explicitly configured user, with tools for jobs, listings/watchlist and price history.
+- Container `reset-password` CLI for resetting and re-enabling an admin account directly in SQLite.
+- Spanish README (`README.es-ES.md`).
+
+### Changed
+
+- Polling requests are bounded per run, jobs are serialized, failed jobs back off for up to six hours, and availability checks only revisit stale unseen listings.
+- Public search results are cached for two minutes and images for ten minutes within a 32 MiB memory budget; listing, review and watchlist data load only when their view is opened.
+- Prices with international thousands/decimal separators are parsed consistently, and radius filters on sources without verified distance support are marked unverified instead of implying a checked distance.
+- Saved AI assessments are reused for unchanged listings instead of being requested again.
+- Listing and swipe cards use Kramlet-inspired motion: staggered entrance, stronger hover lift, image zoom and live swipe drag feedback.
+- README and documentation explain the advantage over native marketplace searches and use consistent demo listings and screenshots; the Buy Me a Coffee section now states that support does not buy priority, features or access.
+- CI publishes `dev` images from `main` and versioned plus `latest` images from `v*` release tags.
+- Dependencies updated: FastAPI 0.165.0, httpx 0.29.0, uvicorn 0.55.0, beautifulsoup4 4.15.0, MCP SDK 2.x; GitHub Actions checkout v7, setup-python v7, gitleaks v3.
+
+### Security
+
+- FastAPI updated past GHSA-f56c-v883-vx8r (denial of service with multiple query parameters).
+- Login attempts are rate limited per client address (10 attempts per 5 minutes).
+- Session cookies support the `Secure` flag; the first-run setup refuses default passwords.
+- Marketplace, saved job and proxied image URLs reject localhost, `.local`, private and reserved hosts, and verified public destinations are pinned at connection time, including redirects.
+- Listing link handling and settings endpoints were hardened, with new security regression tests.
+- Docker build context excludes local databases, session secrets, caches, Git metadata and generated screenshots.
+
+### Fixed
+
+- Kleinanzeigen scans support the current search result card markup again.
+- Marktplaats title and listing parsing is more robust.
+- Test discovery works from a clean checkout without setting `PYTHONPATH`.
 
 ## [0.4.1] - 2026-06-18
 
